@@ -1,11 +1,11 @@
 {
-    "name": "slide_puzzle",
-    "short_name": "slide_puzzle",
+    "name": "Slide Puzzle",
+    "short_name": "Slide Puzzle",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "A classic 15-tile slide puzzle built with Flutter and Dart, featuring multiple themes, smooth physics, and an interactive A* solver.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

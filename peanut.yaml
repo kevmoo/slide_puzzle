@@ -1,3 +1,3 @@
 # Configuration for https://pub.dev/packages/peanut
-extra-args: "--base-href=/slide_puzzle/ --wasm --source-maps"
+extra-args: "--base-href=/slide_puzzle/ --wasm"
 post-build-dart-script: tool/post_build.dart

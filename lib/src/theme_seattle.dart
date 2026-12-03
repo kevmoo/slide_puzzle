@@ -5,6 +5,9 @@
 part of 'shared_theme.dart';
 
 final class ThemeSeattle extends SharedTheme {
+  static const backgroundAsset = 'asset/seattle.jpg';
+  static const _backgroundImage = AssetImage(backgroundAsset);
+
   @override
   String get name => 'Seattle';
 
@@ -12,6 +15,9 @@ final class ThemeSeattle extends SharedTheme {
   FoleyTheme get foleyTheme => FoleyTheme.glass;
 
   const ThemeSeattle();
+
+  @override
+  ImageProvider get backgroundImage => _backgroundImage;
 
   @override
   Color get puzzleThemeBackground => const Color.fromARGB(153, 90, 135, 170);
@@ -43,7 +49,7 @@ final class ThemeSeattle extends SharedTheme {
       puzzleHeight: puzzle.height,
       pieceIndex: i,
       fit: .cover,
-      image: const AssetImage('asset/seattle.jpg'),
+      image: _backgroundImage,
     );
 
     final correctPosition = puzzle.isCorrectPosition(i);

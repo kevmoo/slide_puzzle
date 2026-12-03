@@ -6,7 +6,7 @@ part of 'shared_theme.dart';
 
 const _yellowIsh = Color.fromARGB(255, 248, 244, 233);
 const _chocolate = Color.fromARGB(255, 66, 66, 68);
-const _orangeIsh = Color.fromARGB(255, 224, 107, 83);
+const _orangeIsh = Color(0xFFB64028);
 
 final class ThemePlaster extends SharedTheme {
   @override
