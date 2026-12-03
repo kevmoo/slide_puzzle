@@ -456,5 +456,92 @@ void main() {
       expect(movesRichText.text.style, isNotNull);
       expect(tilesLeftRichText.text.style, isNotNull);
     });
+
+    testWidgets(
+      '12. Rebuild Scoping: TabBar and Static Shell Skip Rebuilds on Tile Move',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(const PuzzleApp());
+        await tester.pumpAndSettle();
+
+        final tabBarFinder = find.byType(TabBar);
+        final shellColumnFinder = find
+            .ancestor(of: tabBarFinder, matching: find.byType(Column))
+            .first;
+
+        final tabBarBefore = tester.widget<TabBar>(tabBarFinder);
+        final columnBefore = tester.widget<Column>(shellColumnFinder);
+
+        final rebuiltTypes = <Type>[];
+        final previousCallback = debugOnRebuildDirtyWidget;
+        debugOnRebuildDirtyWidget = (Element element, bool builtOnce) {
+          rebuiltTypes.add(element.widget.runtimeType);
+          previousCallback?.call(element, builtOnce);
+        };
+        addTearDown(() => debugOnRebuildDirtyWidget = previousCallback);
+
+        final appState = Provider.of<AppState>(
+          tester.element(tabBarFinder),
+          listen: false,
+        );
+        final puzzle = appState.puzzle;
+        final openLoc = puzzle.location(puzzle.tileCount);
+
+        var movableTileIndex = -1;
+        for (var i = 0; i < puzzle.tileCount; i++) {
+          final tileLoc = puzzle.location(i);
+          if ((tileLoc.x == openLoc.x && tileLoc.y != openLoc.y) ||
+              (tileLoc.y == openLoc.y && tileLoc.x != openLoc.x)) {
+            movableTileIndex = i;
+            break;
+          }
+        }
+        expect(movableTileIndex, isNot(-1));
+
+        // Tap movable tile and pump the post-move build frame.
+        await tester.tap(
+          find.text('${movableTileIndex + 1}').first,
+          warnIfMissed: false,
+        );
+        await tester.pump();
+
+        expect(find.text('1 Moves', findRichText: true), findsOneWidget);
+        expect(
+          identical(tester.widget<TabBar>(tabBarFinder), tabBarBefore),
+          isTrue,
+        );
+        expect(
+          identical(tester.widget<Column>(shellColumnFinder), columnBefore),
+          isTrue,
+        );
+        expect(rebuiltTypes, isNot(contains(TabBar)));
+        expect(rebuiltTypes, isNot(contains(Column)));
+
+        // During physics animation frames, neither shell nor Flow rebuilds.
+        rebuiltTypes.clear();
+        final flowBeforeAnim = tester.widget<Flow>(find.byType(Flow));
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pumpAndSettle();
+
+        expect(
+          identical(tester.widget<TabBar>(tabBarFinder), tabBarBefore),
+          isTrue,
+        );
+        expect(
+          identical(tester.widget<Flow>(find.byType(Flow)), flowBeforeAnim),
+          isTrue,
+        );
+        expect(rebuiltTypes, isNot(contains(TabBar)));
+        expect(rebuiltTypes, isNot(contains(Flow)));
+
+        // Switching themes still rebuilds TabBar to update accent styling.
+        await tester.tap(find.text('SEATTLE'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(
+          identical(tester.widget<TabBar>(tabBarFinder), tabBarBefore),
+          isFalse,
+        );
+      },
+    );
   });
 }

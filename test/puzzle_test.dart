@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 
 import 'package:slide_puzzle/src/core/puzzle.dart';
+import 'package:slide_puzzle/src/solver/puzzle_solver.dart';
 import 'package:test/test.dart';
 
 final _rnd = math.Random();
@@ -307,6 +308,41 @@ void main() {
     expect(Puzzle.raw(4, _solvable4x4).solvable, isTrue);
     expect(Puzzle.raw(4, _solvable4x4n2).solvable, isTrue);
     expect(Puzzle.raw(4, _unsolvable4x4).solvable, isFalse);
+  });
+
+  group('PuzzleSolver', () {
+    test('solves trivially solved puzzle with empty path', () async {
+      final solved = _ordered(3, 3);
+      final syncPaths = PuzzleSolver.solve(solved).toList();
+      expect(syncPaths, [isEmpty]);
+
+      final streamResults = await PuzzleSolver.solveStream(solved).toList();
+      expect(streamResults, hasLength(1));
+      expect(streamResults.single.steps, 0);
+      expect(streamResults.single.path, [solved]);
+    });
+
+    test('finds optimal path synchronously and asynchronously', () async {
+      final solved = _ordered(3, 3);
+      final twoMovesOut = solved.clickValue(7)!.clickValue(4)!;
+
+      final syncPaths = PuzzleSolver.solve(twoMovesOut).toList();
+      expect(syncPaths, isNotEmpty);
+      final bestSync = syncPaths.last;
+      expect(bestSync, hasLength(2));
+      expect(bestSync.last, equals(solved));
+
+      final streamResults = await PuzzleSolver.solveStream(twoMovesOut)
+          .toList();
+      expect(streamResults, isNotEmpty);
+      final bestAsync = streamResults.last;
+      expect(bestAsync.steps, 2);
+      expect(bestAsync.path.first, equals(twoMovesOut));
+      expect(bestAsync.path.last, equals(solved));
+      for (var i = 0; i < bestAsync.path.length - 1; i++) {
+        expect(bestAsync.path[i].allMovable(), contains(bestAsync.path[i + 1]));
+      }
+    });
   });
 }
 

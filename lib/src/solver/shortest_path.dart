@@ -13,7 +13,6 @@ Iterable<List<T>> shortestPaths<T>(
   Iterable<T> Function(T) edges, {
   bool Function(T key1, T key2)? equals,
   int Function(T key)? hashCode,
-  int Function(T, T)? compare,
   int Function(T)? minDistanceToSolution,
 }) sync* {
   final finder = _ShortestPathFinder<T>(
@@ -44,7 +43,6 @@ Stream<List<T>> shortestPathsStream<T>(
   Iterable<T> Function(T) edges, {
   bool Function(T key1, T key2)? equals,
   int Function(T key)? hashCode,
-  int Function(T, T)? compare,
   int Function(T)? minDistanceToSolution,
   Duration frameBudget = const Duration(milliseconds: 5),
   int batchSize = 100,
@@ -229,9 +227,7 @@ class _BucketQueue<T> {
 
   _BucketQueue(this._distances, this._minDistanceToSolution);
 
-  int get length => _length;
   bool get isNotEmpty => _length > 0;
-  bool get isEmpty => _length == 0;
 
   void add(T element) {
     final fn = _distances[element]!.length + _minDistanceToSolution(element);

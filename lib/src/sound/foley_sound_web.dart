@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'foley_sound.dart';
 
@@ -15,6 +16,10 @@ extension type _FoleyBridge._(JSObject _) implements JSObject {
   external void setTheme(String theme);
 }
 
+bool get _hasWebAudio =>
+    globalContext['AudioContext'].isA<JSFunction>() ||
+    globalContext['webkitAudioContext'].isA<JSFunction>();
+
 SoundEffectSink createPlatformSoundSink() => _WebSoundEffectSink();
 
 final class _WebSoundEffectSink implements SoundEffectSink {
@@ -22,9 +27,12 @@ final class _WebSoundEffectSink implements SoundEffectSink {
   bool? _pendingMuted;
 
   @override
-  bool get isSupported => true;
+  bool get isSupported => _hasWebAudio;
 
   _FoleyBridge? _readyBridge() {
+    if (!isSupported) {
+      return null;
+    }
     final bridge = _foleyBridge;
     if (bridge == null) {
       return null;
@@ -52,23 +60,27 @@ final class _WebSoundEffectSink implements SoundEffectSink {
 
   @override
   void setMuted(bool muted) {
-    final bridge = _foleyBridge;
-    if (bridge == null) {
+    if (!isSupported) {
+      return;
+    }
+    if (_foleyBridge == null) {
       _pendingMuted = muted;
       return;
     }
     _pendingMuted = null;
-    bridge.setMuted(muted);
+    _readyBridge()?.setMuted(muted);
   }
 
   @override
   void setTheme(FoleyTheme theme) {
-    final bridge = _foleyBridge;
-    if (bridge == null) {
+    if (!isSupported) {
+      return;
+    }
+    if (_foleyBridge == null) {
       _pendingTheme = theme;
       return;
     }
     _pendingTheme = null;
-    bridge.setTheme(theme.id);
+    _readyBridge()?.setTheme(theme.id);
   }
 }

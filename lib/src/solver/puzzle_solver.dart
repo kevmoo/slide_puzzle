@@ -24,8 +24,6 @@ class PuzzleSolver {
   /// Helper functions encapsulated cleanly from tool/solve.dart
   static Iterable<Puzzle> allMovable(Puzzle entry) => entry.allMovable();
 
-  static int compare(Puzzle a, Puzzle b) => a.fitness.compareTo(b.fitness);
-
   static int minDistanceToSolution(Puzzle p) => p.lowerBound;
 
   /// Runs the solver synchronously and returns all intermediate shortest paths.
@@ -33,7 +31,6 @@ class PuzzleSolver {
     puzzle,
     solvedConfigFor(puzzle),
     allMovable,
-    compare: compare,
     minDistanceToSolution: minDistanceToSolution,
   );
 
@@ -49,7 +46,6 @@ class PuzzleSolver {
       puzzle,
       solvedConfigFor(puzzle),
       allMovable,
-      compare: compare,
       minDistanceToSolution: minDistanceToSolution,
       frameBudget: frameBudget,
       batchSize: batchSize,

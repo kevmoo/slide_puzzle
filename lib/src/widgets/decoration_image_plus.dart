@@ -2,12 +2,19 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-// ignore_for_file: omit_local_variable_types, annotate_overrides
-
 import 'dart:developer' as developer;
 import 'dart:ui' as ui show Image;
 
 import 'package:flutter/widgets.dart';
+
+void _defaultOnError(Object error, StackTrace? stackTrace) {
+  developer.log(
+    'Failed to load image.\n'
+    '$error\n'
+    '$stackTrace',
+    name: 'slide_puzzle.decoration_image_plus',
+  );
+}
 
 // A model on top of DecorationImage that supports slicing up the source image
 // efficiently to draw it as tiles in the puzzle game
@@ -24,26 +31,33 @@ class DecorationImagePlus implements DecorationImage {
     required this.puzzleWidth,
     required this.puzzleHeight,
     required this.pieceIndex,
+    this.onError = _defaultOnError,
     this.colorFilter,
     this.fit,
     this.alignment = Alignment.center,
     this.centerSlice,
     this.repeat = ImageRepeat.noRepeat,
     this.matchTextDirection = false,
-  }) : assert(
-         puzzleHeight > 1 &&
-             puzzleHeight > 1 &&
-             pieceIndex >= 0 &&
-             pieceIndex < (puzzleHeight * puzzleWidth),
+  }) : assert(puzzleWidth > 1, 'puzzleWidth must be greater than 1.'),
+       assert(puzzleHeight > 1, 'puzzleHeight must be greater than 1.'),
+       assert(
+         pieceIndex >= 0 && pieceIndex < (puzzleHeight * puzzleWidth),
+         'pieceIndex must be in [0, puzzleWidth * puzzleHeight).',
        );
 
   /// The image to be painted into the decoration.
   ///
   /// Typically this will be an [AssetImage] (for an image shipped with the
   /// application) or a [NetworkImage] (for an image obtained from the network).
+  @override
   final ImageProvider image;
 
+  /// An optional error callback for errors emitted when loading [image].
+  @override
+  final ImageErrorListener? onError;
+
   /// A color filter to apply to the image before painting it.
+  @override
   final ColorFilter? colorFilter;
 
   /// How the image should be inscribed into the box.
@@ -52,6 +66,7 @@ class DecorationImagePlus implements DecorationImage {
   /// [BoxFit.fill] if [centerSlice] is not null.
   ///
   /// See the discussion at [_paintImage] for more details.
+  @override
   final BoxFit? fit;
 
   /// How to align the image within its bounds.
@@ -79,6 +94,7 @@ class DecorationImagePlus implements DecorationImage {
   ///    specify an [AlignmentGeometry].
   ///  * [AlignmentDirectional], like [Alignment] for specifying alignments
   ///    relative to text direction.
+  @override
   final AlignmentGeometry alignment;
 
   /// The center slice for a nine-patch image.
@@ -96,10 +112,12 @@ class DecorationImagePlus implements DecorationImage {
   /// destination image size will result in [centerSlice] having no effect
   /// (since the nine regions of the image will be rendered with the same
   /// scaling, as if it wasn't specified).
+  @override
   final Rect? centerSlice;
 
   /// How to paint any portions of the box that would not otherwise be covered
   /// by the image.
+  @override
   final ImageRepeat repeat;
 
   /// Whether to paint the image in the direction of the [TextDirection].
@@ -109,8 +127,10 @@ class DecorationImagePlus implements DecorationImage {
   /// images); and in [TextDirection.rtl] contexts, the image will be drawn with
   /// a scaling factor of -1 in the horizontal direction so that the origin is
   /// in the top right.
+  @override
   final bool matchTextDirection;
 
+  @override
   final double scale = 1.0;
 
   /// Creates a [DecorationImagePainter] for this [DecorationImagePlus].
@@ -128,6 +148,9 @@ class DecorationImagePlus implements DecorationImage {
     return other is DecorationImagePlus &&
         other.runtimeType == runtimeType &&
         image == other.image &&
+        puzzleWidth == other.puzzleWidth &&
+        puzzleHeight == other.puzzleHeight &&
+        pieceIndex == other.pieceIndex &&
         colorFilter == other.colorFilter &&
         fit == other.fit &&
         alignment == other.alignment &&
@@ -139,6 +162,9 @@ class DecorationImagePlus implements DecorationImage {
   @override
   int get hashCode => Object.hash(
     image,
+    puzzleWidth,
+    puzzleHeight,
+    pieceIndex,
     colorFilter,
     fit,
     alignment,
@@ -149,30 +175,23 @@ class DecorationImagePlus implements DecorationImage {
 
   @override
   String toString() {
-    final List<String> properties = <String>[];
-    properties.add('$image');
-    if (colorFilter != null) properties.add('$colorFilter');
-    if (fit != null &&
-        !(fit == BoxFit.fill && centerSlice != null) &&
-        !(fit == BoxFit.scaleDown && centerSlice == null)) {
-      properties.add('$fit');
-    }
-    properties.add('$alignment');
-    if (centerSlice != null) properties.add('centerSlice: $centerSlice');
-    if (repeat != ImageRepeat.noRepeat) properties.add('$repeat');
-    if (matchTextDirection) properties.add('match text direction');
+    final properties = <String>[
+      '$image',
+      'puzzleWidth: $puzzleWidth',
+      'puzzleHeight: $puzzleHeight',
+      'pieceIndex: $pieceIndex',
+      if (colorFilter != null) '$colorFilter',
+      if (fit != null &&
+          !(fit == BoxFit.fill && centerSlice != null) &&
+          !(fit == BoxFit.scaleDown && centerSlice == null))
+        '$fit',
+      '$alignment',
+      if (centerSlice != null) 'centerSlice: $centerSlice',
+      if (repeat != ImageRepeat.noRepeat) '$repeat',
+      if (matchTextDirection) 'match text direction',
+    ];
     return '$runtimeType(${properties.join(", ")})';
   }
-
-  @override
-  ImageErrorListener get onError => (error, stackTrace) {
-    developer.log(
-      'Failed to load image.\n'
-      '$error\n'
-      '$stackTrace',
-      name: 'slide_puzzle.decoration_image_plus',
-    );
-  };
 
   @override
   FilterQuality get filterQuality => .medium;
@@ -186,6 +205,7 @@ class DecorationImagePlus implements DecorationImage {
   @override
   double get opacity => 1.0;
 
+  @override
   ImageProvider? get placeholder => null;
 }
 
@@ -205,6 +225,11 @@ class _DecorationImagePainterPlus implements DecorationImagePainter {
 
   final DecorationImagePlus _details;
   final VoidCallback _onChanged;
+
+  late final ImageStreamListener _listener = ImageStreamListener(
+    _imageListener,
+    onError: _details.onError,
+  );
 
   ImageStream? _imageStream;
   ImageInfo? _image;
@@ -253,12 +278,11 @@ class _DecorationImagePainterPlus implements DecorationImagePainter {
       }());
     }
 
-    final ImageStream newImageStream = _details.image.resolve(configuration);
+    final newImageStream = _details.image.resolve(configuration);
     if (newImageStream.key != _imageStream?.key) {
-      final listener = ImageStreamListener(_imageListener);
-      _imageStream?.removeListener(listener);
+      _imageStream?.removeListener(_listener);
       _imageStream = newImageStream;
-      _imageStream!.addListener(listener);
+      _imageStream!.addListener(_listener);
     }
     if (_image == null) return;
 
@@ -287,6 +311,11 @@ class _DecorationImagePainterPlus implements DecorationImagePainter {
 
   void _imageListener(ImageInfo value, bool synchronousCall) {
     if (_image == value) return;
+    if (_image != null && _image!.isCloneOf(value)) {
+      value.dispose();
+      return;
+    }
+    _image?.dispose();
     _image = value;
     if (!synchronousCall) _onChanged();
   }
@@ -296,9 +325,13 @@ class _DecorationImagePainterPlus implements DecorationImagePainter {
   /// This should be called whenever the painter is no longer needed.
   ///
   /// After this method has been called, the object is no longer usable.
+  @override
   @mustCallSuper
   void dispose() {
-    _imageStream?.removeListener(ImageStreamListener(_imageListener));
+    _imageStream?.removeListener(_listener);
+    _imageStream = null;
+    _image?.dispose();
+    _image = null;
   }
 
   @override
@@ -324,14 +357,10 @@ void _paintImage({
   final outputSize = rect.size;
   final inputSize = Size(image.width.toDouble(), image.height.toDouble());
   fit ??= .scaleDown;
-  final FittedSizes fittedSizes = applyBoxFit(
-    fit,
-    inputSize / scale,
-    outputSize,
-  );
-  final Size sourceSize = fittedSizes.source * scale;
+  final fittedSizes = applyBoxFit(fit, inputSize / scale, outputSize);
+  final sourceSize = fittedSizes.source * scale;
   final destinationSize = fittedSizes.destination;
-  final Paint paint = Paint()
+  final paint = Paint()
     ..isAntiAlias = false
     ..filterQuality = .medium
     ..blendMode = blendMode;
@@ -339,18 +368,13 @@ void _paintImage({
     paint.color = Color.fromRGBO(0, 0, 0, blend);
   }
   if (colorFilter != null) paint.colorFilter = colorFilter;
-  final double halfWidthDelta =
-      (outputSize.width - destinationSize.width) / 2.0;
-  final double halfHeightDelta =
-      (outputSize.height - destinationSize.height) / 2.0;
-  final double dx = halfWidthDelta + (alignment.x) * halfWidthDelta;
-  final double dy = halfHeightDelta + alignment.y * halfHeightDelta;
-  final Offset destinationPosition = rect.topLeft.translate(dx, dy);
-  final Rect destinationRect = destinationPosition & destinationSize;
-  final Rect sourceRect = alignment.inscribe(
-    sourceSize,
-    Offset.zero & inputSize,
-  );
+  final halfWidthDelta = (outputSize.width - destinationSize.width) / 2.0;
+  final halfHeightDelta = (outputSize.height - destinationSize.height) / 2.0;
+  final dx = halfWidthDelta + (alignment.x) * halfWidthDelta;
+  final dy = halfHeightDelta + alignment.y * halfHeightDelta;
+  final destinationPosition = rect.topLeft.translate(dx, dy);
+  final destinationRect = destinationPosition & destinationSize;
+  final sourceRect = alignment.inscribe(sourceSize, Offset.zero & inputSize);
 
   final sliceSize = Size(
     sourceRect.width / puzzleWidth,

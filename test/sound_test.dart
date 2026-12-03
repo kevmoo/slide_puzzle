@@ -60,7 +60,132 @@ final class RecordingSoundSink implements SoundEffectSink {
 void main() {
   group('PuzzleSoundController', () {
     test('reports web-only platform support on default sink', () {
-      expect(createDefaultSoundSink().isSupported, kIsWeb);
+      final sink = createDefaultSoundSink();
+      expect(sink.isSupported, kIsWeb);
+      if (!kIsWeb) {
+        // No-op stub sink safely ignores all calls on non-web targets.
+        expect(() {
+          sink.setTheme(FoleyTheme.standard);
+          sink.setMuted(true);
+          sink.play(FoleyCue.tap);
+        }, returnsNormally);
+      }
+    });
+
+    test('exposes only active FoleyCue values with no dead cues', () {
+      final cueIds = FoleyCue.values.map((c) => c.id).toSet();
+      expect(cueIds, isNot(contains('thock')));
+      expect(cueIds, isNot(contains('latch')));
+      expect(cueIds, {
+        'tick',
+        'pop',
+        'tap',
+        'on',
+        'off',
+        'switch',
+        'denied',
+        'ping',
+        'swoosh',
+        'ready',
+        'complete',
+        'sparkle',
+      });
+
+      final sink = RecordingSoundSink();
+      final controller = PuzzleSoundController(sink: sink, boardWidth: 4);
+
+      controller.syncTheme(FoleyTheme.glass, playSwitchCue: true);
+      controller.setMuted(true);
+      controller.setMuted(false);
+      controller.onAutoPlayChanged(enabled: true);
+      controller.onAutoPlayChanged(enabled: false);
+      controller.onSolveStarted();
+      controller.onSolveCancelled();
+      controller.onPuzzleAction(
+        const TileMovedAction(
+          tileValue: 0,
+          movedCount: 1,
+          tileX: 0,
+          landedCorrect: false,
+          solvedNow: false,
+        ),
+      );
+      controller.onPuzzleAction(
+        const TileMovedAction(
+          tileValue: 1,
+          movedCount: 1,
+          tileX: 1,
+          landedCorrect: true,
+          solvedNow: false,
+        ),
+      );
+      controller.onPuzzleAction(
+        const TileMovedAction(
+          tileValue: 2,
+          movedCount: 1,
+          tileX: 2,
+          landedCorrect: false,
+          solvedNow: false,
+        ),
+        automatedKind: AutomatedMoveKind.hint,
+      );
+      controller.onPuzzleAction(
+        const TileBlockedAction(tileValue: 3, tileX: 3),
+      );
+      controller.onPuzzleAction(
+        const RandomMoveAction(tileX: 1, solvedNow: false),
+      );
+      controller.onPuzzleAction(
+        const RandomMoveAction(tileX: 2, solvedNow: true),
+      );
+      controller.onPuzzleAction(const PuzzleResetAction(easterEgg: false));
+      controller.onPuzzleAction(const PuzzleResetAction(easterEgg: true));
+
+      final emitted = sink.played.map((c) => c.cue).toSet();
+      expect(emitted, FoleyCue.values.toSet());
+    });
+
+    test('deduplicates theme/mute calls and centers pan on 1-column board', () {
+      final sink = RecordingSoundSink();
+      final controller = PuzzleSoundController(sink: sink, boardWidth: 1);
+
+      controller.syncTheme(FoleyTheme.standard, playSwitchCue: false);
+      controller.syncTheme(FoleyTheme.standard, playSwitchCue: true);
+      expect(sink.themeCalls, [FoleyTheme.standard]);
+      expect(sink.played, isEmpty);
+
+      controller.setMuted(false);
+      expect(sink.muteCalls, isEmpty);
+      expect(sink.played, isEmpty);
+
+      controller.onPuzzleAction(
+        const TileMovedAction(
+          tileValue: 0,
+          movedCount: 1,
+          tileX: 0,
+          landedCorrect: false,
+          solvedNow: false,
+        ),
+      );
+      expect(sink.played.single.pan, 0);
+    });
+
+    test('skips all sink calls when sink is unsupported', () {
+      final sink = RecordingSoundSink(isSupported: false);
+      final controller = PuzzleSoundController(sink: sink, boardWidth: 4);
+
+      expect(controller.isSupported, isFalse);
+      controller.syncTheme(FoleyTheme.mechanical, playSwitchCue: true);
+      controller.toggleMuted();
+      controller.onAutoPlayChanged(enabled: true);
+      controller.onSolveStarted();
+      controller.onSolveCancelled();
+      controller.onPuzzleAction(const PuzzleResetAction(easterEgg: false));
+
+      expect(controller.muted, isFalse);
+      expect(sink.themeCalls, isEmpty);
+      expect(sink.muteCalls, isEmpty);
+      expect(sink.played, isEmpty);
     });
 
     test(

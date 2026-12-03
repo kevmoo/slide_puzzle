@@ -518,31 +518,31 @@ Widget _doBuildCore(bool small) => Consumer<SharedTheme>(
         small,
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 580),
-          child: Consumer<AppState>(
-            builder: (context, appState, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                Semantics(
-                  container: true,
-                  header: true,
-                  headingLevel: 1,
-                  label: 'Slide Puzzle',
-                  child: const SizedBox(width: 1, height: 1),
-                ),
-                Container(
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: Colors.black26, width: 1),
-                    ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Semantics(
+                container: true,
+                header: true,
+                headingLevel: 1,
+                label: 'Slide Puzzle',
+                child: const SizedBox(width: 1, height: 1),
+              ),
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: Colors.black26, width: 1),
                   ),
-                  margin: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _ThemeTabBar(theme: theme),
                 ),
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    child: Flow(
+                margin: const EdgeInsets.symmetric(horizontal: 20),
+                child: _ThemeTabBar(theme: theme),
+              ),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  child: Consumer<AppState>(
+                    builder: (_, appState, _) => Flow(
                       delegate: PuzzleFlowDelegate(
                         small ? const Size(90, 90) : const Size(140, 140),
                         appState.puzzle,
@@ -555,25 +555,25 @@ Widget _doBuildCore(bool small) => Consumer<SharedTheme>(
                     ),
                   ),
                 ),
-                Container(
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: Colors.black26, width: 1),
-                    ),
-                  ),
-                  padding: const EdgeInsets.only(
-                    left: 10,
-                    bottom: 6,
-                    top: 2,
-                    right: 10,
-                  ),
-                  child: Consumer<PuzzleControls>(
-                    builder: (_, controls, _) =>
-                        Row(children: theme.bottomControls(controls)),
+              ),
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: Colors.black26, width: 1),
                   ),
                 ),
-              ],
-            ),
+                padding: const EdgeInsets.only(
+                  left: 10,
+                  bottom: 6,
+                  top: 2,
+                  right: 10,
+                ),
+                child: Consumer<PuzzleControls>(
+                  builder: (_, controls, _) =>
+                      Row(children: theme.bottomControls(controls)),
+                ),
+              ),
+            ],
           ),
         ),
       ),
