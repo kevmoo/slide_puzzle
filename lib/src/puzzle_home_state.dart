@@ -431,26 +431,56 @@ class PuzzleHomeState extends State with SingleTickerProviderStateMixin {
       ListenableProvider<PuzzleControls>.value(value: _viewModel),
     ],
     child: Material(
-      child: Stack(
-        children: <Widget>[
-          const SizedBox.expand(
-            child: FittedBox(
-              fit: BoxFit.cover,
-              child: Image(image: AssetImage('asset/seattle.jpg')),
+      child: ValueTabController<SharedTheme>(
+        values: themes,
+        onChanged: _viewModel.onThemeSelected,
+        child: Stack(
+          children: <Widget>[
+            const _ThemeBackground(),
+            LayoutBuilder(
+              builder: (context, constraints) =>
+                  _updateConstraints(context, constraints, _doBuildCore),
             ),
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) => _updateConstraints(
-              context,
-              constraints,
-              (small) => _doBuildCore(small, _viewModel.onThemeSelected),
-            ),
-          ),
-          const Positioned(bottom: 8, right: 8, child: BuildInfoBadge()),
-        ],
+            const Positioned(bottom: 8, right: 8, child: BuildInfoBadge()),
+          ],
+        ),
       ),
     ),
   );
+}
+
+class _ThemeBackground extends StatefulWidget {
+  const _ThemeBackground();
+
+  @override
+  State<_ThemeBackground> createState() => _ThemeBackgroundState();
+}
+
+class _ThemeBackgroundState extends State<_ThemeBackground> {
+  ImageProvider? _activeImage;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = context.select<SharedTheme, ImageProvider?>(
+      (theme) => theme.backgroundImage,
+    );
+    if (image != null) {
+      _activeImage = image;
+    }
+    if (_activeImage == null) {
+      return const SizedBox.shrink();
+    }
+    return SizedBox.expand(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: Image(
+          image: _activeImage!,
+          excludeFromSemantics: true,
+          gaplessPlayback: true,
+        ),
+      ),
+    );
+  }
 }
 
 class _AnimationNotifier extends ChangeNotifier {
@@ -479,89 +509,147 @@ Widget _updateConstraints(
   return builder(constraintWidth < smallWidth || constraintHeight < 690);
 }
 
-Widget _doBuildCore(bool small, ValueChanged<SharedTheme> onThemeSelected) =>
-    ValueTabController<SharedTheme>(
-      values: themes,
-      onChanged: onThemeSelected,
-      child: Consumer<SharedTheme>(
-        builder: (_, theme, _) => AnimatedContainer(
-          duration: puzzleAnimationDuration,
-          color: theme.puzzleThemeBackground,
-          child: Center(
-            child: theme.styledWrapper(
-              small,
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 580),
-                child: Consumer<AppState>(
-                  builder: (context, appState, _) => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Container(
-                        decoration: const BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(color: Colors.black26, width: 1),
-                          ),
-                        ),
-                        margin: const EdgeInsets.symmetric(horizontal: 20),
-                        child: TabBar(
-                          controller: ValueTabController.of(context),
-                          labelPadding: const EdgeInsets.fromLTRB(0, 20, 0, 12),
-                          labelColor: theme.puzzleAccentColor,
-                          indicatorColor: theme.puzzleAccentColor,
-                          indicatorWeight: 1.5,
-                          unselectedLabelColor: Colors.black.withValues(
-                            alpha: 0.6,
-                          ),
-                          tabs: themes
-                              .map(
-                                (st) => Text(
-                                  st.name.toUpperCase(),
-                                  style: const TextStyle(letterSpacing: 0.5),
-                                ),
-                              )
-                              .toList(),
-                        ),
+Widget _doBuildCore(bool small) => Consumer<SharedTheme>(
+  builder: (_, theme, _) => AnimatedContainer(
+    duration: puzzleAnimationDuration,
+    color: theme.puzzleThemeBackground,
+    child: Center(
+      child: theme.styledWrapper(
+        small,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 580),
+          child: Consumer<AppState>(
+            builder: (context, appState, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Semantics(
+                  container: true,
+                  header: true,
+                  headingLevel: 1,
+                  label: 'Slide Puzzle',
+                  child: const SizedBox(width: 1, height: 1),
+                ),
+                Container(
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: Colors.black26, width: 1),
+                    ),
+                  ),
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  child: _ThemeTabBar(theme: theme),
+                ),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    child: Flow(
+                      delegate: PuzzleFlowDelegate(
+                        small ? const Size(90, 90) : const Size(140, 140),
+                        appState.puzzle,
+                        appState.animationNotifier,
                       ),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          child: Flow(
-                            delegate: PuzzleFlowDelegate(
-                              small ? const Size(90, 90) : const Size(140, 140),
-                              appState.puzzle,
-                              appState.animationNotifier,
-                            ),
-                            children: [
-                              for (var i = 0; i < appState.puzzle.length; i++)
-                                theme.tileButtonCore(i, appState.puzzle, small),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Container(
-                        decoration: const BoxDecoration(
-                          border: Border(
-                            top: BorderSide(color: Colors.black26, width: 1),
-                          ),
-                        ),
-                        padding: const EdgeInsets.only(
-                          left: 10,
-                          bottom: 6,
-                          top: 2,
-                          right: 10,
-                        ),
-                        child: Consumer<PuzzleControls>(
-                          builder: (_, controls, _) =>
-                              Row(children: theme.bottomControls(controls)),
-                        ),
-                      ),
-                    ],
+                      children: [
+                        for (var i = 0; i < appState.puzzle.length; i++)
+                          theme.tileButtonCore(i, appState.puzzle, small),
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: Colors.black26, width: 1),
+                    ),
+                  ),
+                  padding: const EdgeInsets.only(
+                    left: 10,
+                    bottom: 6,
+                    top: 2,
+                    right: 10,
+                  ),
+                  child: Consumer<PuzzleControls>(
+                    builder: (_, controls, _) =>
+                        Row(children: theme.bottomControls(controls)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+class _ThemeTabBar extends StatefulWidget {
+  final SharedTheme theme;
+
+  const _ThemeTabBar({required this.theme});
+
+  @override
+  State<_ThemeTabBar> createState() => _ThemeTabBarState();
+}
+
+class _ThemeTabBarState extends State<_ThemeTabBar> {
+  int? _focusedIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final accentColor = widget.theme.puzzleAccentColor;
+    return TabBar(
+      controller: ValueTabController.of(context),
+      labelPadding: EdgeInsets.zero,
+      labelColor: accentColor,
+      indicatorColor: accentColor,
+      indicatorWeight: 1.5,
+      unselectedLabelColor: Colors.black.withValues(alpha: 0.6),
+      overlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.pressed)) {
+          return accentColor.withValues(alpha: 0.12);
+        }
+        if (states.contains(WidgetState.hovered)) {
+          return accentColor.withValues(alpha: 0.08);
+        }
+        if (states.contains(WidgetState.focused)) {
+          return Colors.transparent;
+        }
+        return null;
+      }),
+      onFocusChange: (focused, index) {
+        setState(() {
+          if (focused) {
+            _focusedIndex = index;
+          } else if (_focusedIndex == index) {
+            _focusedIndex = null;
+          }
+        });
+      },
+      tabs: [
+        for (var i = 0; i < themes.length; i++)
+          Padding(
+            padding: const EdgeInsets.all(2),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: _focusedIndex == i
+                  ? BoxDecoration(
+                      border: Border.all(color: accentColor, width: 2.5),
+                      borderRadius: BorderRadius.circular(4),
+                    )
+                  : const BoxDecoration(),
+              child: SizedBox(
+                width: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 17, 0, 10),
+                  child: Text(
+                    themes[i].name.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(letterSpacing: 0.5),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
+      ],
     );
+  }
+}
