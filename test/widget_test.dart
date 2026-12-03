@@ -11,8 +11,9 @@ void main() {
     const width = 4, height = 4;
     const tiles = width * height - 1;
 
-    // Build our app and trigger a frame.
+    // Build our app and let the initial tile deal-out animation settle.
     await tester.pumpWidget(const PuzzleApp());
+    await tester.pumpAndSettle();
 
     // Verify that initial move counter displays '0 Moves'.
     expect(find.text('0 Moves', findRichText: true), findsOneWidget);
